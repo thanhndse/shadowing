@@ -84,13 +84,15 @@ details summary{cursor:pointer;color:var(--muted);font-size:14px}
 label{font-size:14px;color:var(--muted)}
 .loop-row{margin-top:12px;justify-content:space-between;padding:10px 12px;border-radius:10px;background:var(--accent-2)}
 .loop-row label{color:var(--text)}
-#videoBox,#ctlCard,#partsCard,#transcriptCard{min-width:0}
+#videoBox,#side,#ctlCard,#partsCard,#transcriptCard{min-width:0}
 @media (min-width: 960px){
   body{max-width:1320px}
-  #viewPractice:not(.hidden){display:grid;grid-template-columns:minmax(0,1.7fr) minmax(360px,1fr);grid-template-areas:"video ctl" "parts ctl" "tr ctl";gap:0 20px;align-items:start}
-  #videoBox{grid-area:video} #partsCard{grid-area:parts} #transcriptCard{grid-area:tr}
-  #ctlCard{grid-area:ctl;position:sticky;top:12px;margin-top:0}
-  .seglist{max-height:42vh}
+  #viewPractice:not(.hidden){display:grid;grid-template-columns:minmax(0,1.7fr) minmax(360px,1fr);grid-template-areas:"video side" "tr side";gap:0 20px;align-items:start}
+  #videoBox{grid-area:video} #transcriptCard{grid-area:tr}
+  #side{grid-area:side;position:sticky;top:12px;display:flex;flex-direction:column;max-height:calc(100vh - 24px)}
+  #side #ctlCard{margin-top:0;flex:none}
+  #side #partsCard{display:flex;flex-direction:column;min-height:180px;flex:1;margin-bottom:0}
+  #side .seglist{flex:1;max-height:none;min-height:0}
 }
 </style>
 
@@ -126,6 +128,7 @@ label{font-size:14px;color:var(--muted)}
   <div class="player"><div id="yt"></div></div>
   <p id="simpleNote" class="muted small hidden" style="margin:8px 0 0">Simple mode: YouTube's player controls couldn't load here, so each part plays from its start second to its end second. If the video stays black, tap it once to start.</p>
   </div>
+  <div id="side">
   <div class="card" id="ctlCard">
     <div class="row" style="justify-content:space-between">
       <strong id="segLabel">Part 1</strong>
@@ -168,6 +171,7 @@ label{font-size:14px;color:var(--muted)}
       <select id="segLen"><option value="4">4 s</option><option value="6" selected>6 s</option><option value="8">8 s</option><option value="10">10 s</option><option value="15">15 s</option></select>
     </div>
     <ul class="seglist" id="segList"></ul>
+  </div>
   </div>
 
   <div class="card hidden" id="transcriptCard">

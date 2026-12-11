@@ -1,0 +1,656 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Shadowing</title>
+<meta name="theme-color" content="#0f766e">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Shadowing">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icon-192.png">
+<style>
+:root{--bg:#f7f7f5;--card:#ffffff;--text:#1c1c1a;--muted:#6b6b66;--line:#e4e4df;--accent:#0f766e;--accent-2:#ccfbf1;--rec:#dc2626;--rec-2:#fee2e2;--shadow:0 1px 2px rgba(0,0,0,.06);}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){--bg:#121211;--card:#1d1d1b;--text:#ececea;--muted:#a3a39e;--line:#2f2f2c;--accent:#2dd4bf;--accent-2:#134e4a;--rec:#f87171;--rec-2:#450a0a;--shadow:none;}}
+:root[data-theme="dark"]{--bg:#121211;--card:#1d1d1b;--text:#ececea;--muted:#a3a39e;--line:#2f2f2c;--accent:#2dd4bf;--accent-2:#134e4a;--rec:#f87171;--rec-2:#450a0a;--shadow:none;}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--text);font:16px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;-webkit-text-size-adjust:100%}
+body{padding:0 16px calc(24px + env(safe-area-inset-bottom));max-width:760px;margin:0 auto;overflow-x:hidden}
+</style>
+</head>
+<body>
+<header>
+  <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;padding:16px 0 8px">
+    <a href="#" id="homeLink" style="display:flex;align-items:center;gap:10px;color:inherit;text-decoration:none">
+      <img src="icon.svg" alt="" width="32" height="32" style="border-radius:8px">
+      <strong style="font-size:20px">Shadowing</strong>
+    </a>
+    <nav style="display:flex;gap:6px">
+      <button class="ghost" data-go="home">Home</button>
+      <button class="ghost" data-go="library">My recordings</button>
+      <button class="ghost" data-go="settings" aria-label="Settings">⚙︎</button>
+    </nav>
+  </div>
+</header>
+
+<style>
+button,input,textarea,select{font:inherit;color:inherit}
+button{cursor:pointer;border:1px solid var(--line);background:var(--card);border-radius:10px;padding:10px 14px;min-height:44px;box-shadow:var(--shadow)}
+button:disabled{opacity:.45;cursor:default}
+button.ghost{border:none;background:none;box-shadow:none;padding:8px 10px;color:var(--muted)}
+button.ghost.on{color:var(--accent);font-weight:600}
+button.primary{background:var(--accent);border-color:var(--accent);color:#fff}
+:root[data-theme="dark"] button.primary{color:#04201d}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]) button.primary{color:#04201d}}
+button.rec{background:var(--rec-2);border-color:var(--rec);color:var(--rec);font-weight:600}
+button.rec.live{background:var(--rec);color:#fff;animation:pulse 1.2s infinite}
+@keyframes pulse{50%{opacity:.7}}
+input[type=text],input[type=search],input[type=password],textarea{width:100%;border:1px solid var(--line);background:var(--card);border-radius:10px;padding:11px 12px}
+textarea{min-height:180px;font-size:14px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px;margin:12px 0;box-shadow:var(--shadow)}
+.muted{color:var(--muted)}
+.small{font-size:14px}
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.row>input{flex:1;min-width:0}
+h2{font-size:18px;margin:0 0 10px}
+h3{font-size:16px;margin:16px 0 8px}
+.chips{display:flex;gap:8px;flex-wrap:wrap}
+.chip{border-radius:999px;padding:6px 12px;min-height:36px;font-size:14px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:12px}
+.vid{display:block;text-align:left;padding:0;overflow:hidden;border-radius:12px}
+.vid img{width:100%;aspect-ratio:16/9;object-fit:cover;display:block;background:var(--line)}
+.vid span{display:block;padding:8px 10px;font-size:14px;line-height:1.3;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.hidden{display:none!important}
+.player{position:relative;width:100%;aspect-ratio:16/9;background:#000;border-radius:12px;overflow:hidden}
+.player iframe,.player>div{position:absolute;inset:0;width:100%;height:100%}
+.seg-text{font-size:20px;line-height:1.5;min-height:60px;margin:6px 0 4px}
+.seg-text.empty{font-size:15px;color:var(--muted)}
+.controls{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:12px}
+.controls .wide{grid-column:1/-1}
+.big{font-size:17px;min-height:54px;font-weight:600}
+.progress{height:6px;background:var(--line);border-radius:999px;overflow:hidden;margin-top:8px}
+.progress>div{height:100%;background:var(--accent);width:0}
+.seglist{max-height:320px;overflow:auto;margin:0;padding:0;list-style:none}
+.seglist li{padding:10px 8px;border-bottom:1px solid var(--line);display:flex;gap:10px;cursor:pointer;font-size:14px}
+.seglist li.cur{background:var(--accent-2);border-radius:8px}
+.seglist .t{color:var(--muted);min-width:44px;font-variant-numeric:tabular-nums}
+.dot{width:8px;height:8px;border-radius:50%;background:var(--accent);flex:none;margin-top:6px;visibility:hidden}
+.dot.on{visibility:visible}
+.libitem{padding:10px 0;border-bottom:1px solid var(--line)}
+.libitem audio{width:100%;margin-top:6px}
+.toast{position:fixed;left:50%;bottom:calc(20px + env(safe-area-inset-bottom));transform:translateX(-50%);background:var(--text);color:var(--bg);padding:10px 16px;border-radius:10px;font-size:14px;z-index:9;max-width:90vw}
+details summary{cursor:pointer;color:var(--muted);font-size:14px}
+label{font-size:14px;color:var(--muted)}
+.loop-row{margin-top:12px;justify-content:space-between;padding:10px 12px;border-radius:10px;background:var(--accent-2)}
+.loop-row label{color:var(--text)}
+#videoBox,#ctlCard,#partsCard,#transcriptCard{min-width:0}
+@media (min-width: 960px){
+  body{max-width:1320px}
+  #viewPractice:not(.hidden){display:grid;grid-template-columns:minmax(0,1.7fr) minmax(360px,1fr);grid-template-areas:"video ctl" "parts ctl" "tr ctl";gap:0 20px;align-items:start}
+  #videoBox{grid-area:video} #partsCard{grid-area:parts} #transcriptCard{grid-area:tr}
+  #ctlCard{grid-area:ctl;position:sticky;top:12px;margin-top:0}
+  .seglist{max-height:42vh}
+}
+</style>
+
+<main id="viewHome">
+  <section class="card">
+    <h2>Open a YouTube video</h2>
+    <div class="row">
+      <input id="urlInput" type="text" inputmode="url" placeholder="Paste a YouTube link" autocomplete="off">
+      <button class="primary" id="openBtn">Start</button>
+    </div>
+    <p class="muted small" style="margin:10px 0 0">On Android, install this site, then tap Share on any YouTube video and pick Shadowing. It opens here straight away.</p>
+  </section>
+
+  <section class="card">
+    <h2>Find a video</h2>
+    <div class="row">
+      <input id="searchInput" type="search" placeholder="Search YouTube, for example: TED talk, job interview">
+      <button id="searchBtn">Search</button>
+    </div>
+    <div class="chips" style="margin-top:10px" id="suggestChips"></div>
+    <p id="searchHint" class="muted small" style="margin:10px 0 0"></p>
+    <div class="grid" id="searchResults" style="margin-top:12px"></div>
+  </section>
+
+  <section class="card" id="recentCard">
+    <h2>Keep practicing</h2>
+    <div class="grid" id="recentList"><p class="muted small">Videos you open show up here.</p></div>
+  </section>
+</main>
+
+<main id="viewPractice" class="hidden">
+  <div id="videoBox">
+  <div class="player"><div id="yt"></div></div>
+  <p id="simpleNote" class="muted small hidden" style="margin:8px 0 0">Simple mode: YouTube's player controls couldn't load here, so each part plays from its start second to its end second. If the video stays black, tap it once to start.</p>
+  </div>
+  <div class="card" id="ctlCard">
+    <div class="row" style="justify-content:space-between">
+      <strong id="segLabel">Part 1</strong>
+      <span class="muted small" id="segTime"></span>
+    </div>
+    <div class="seg-text" id="segText"></div>
+    <div class="progress"><div id="segProgress"></div></div>
+
+    <div class="controls">
+      <button class="primary big wide" id="playSegBtn">▶ Play this part</button>
+      <button class="rec big" id="recBtn">● Record</button>
+      <button class="big" id="playMineBtn" disabled>▶ My voice</button>
+      <button class="wide" id="compareBtn" disabled>Play original, then mine</button>
+      <button id="prevBtn">← Previous</button>
+      <button id="nextBtn">Next →</button>
+    </div>
+    <div class="row small loop-row">
+      <label class="row" style="gap:6px"><input type="checkbox" id="loopChk"> <b>Repeat this part</b></label>
+      <label class="row" style="gap:6px">Pause between
+        <select id="gapSel"><option value="0">0 s</option><option value="1">1 s</option><option value="2">2 s</option><option value="3">3 s</option><option value="part">Same as part</option></select>
+      </label>
+    </div>
+    <div class="row small" style="margin-top:12px;justify-content:space-between">
+      <label class="row" style="gap:6px"><input type="checkbox" id="slowChk"> Slow (0.75×)</label>
+      <span class="row" style="gap:4px">
+        <span class="muted">Start</span><button class="chip" data-nudge="s,-0.5">−</button><button class="chip" data-nudge="s,0.5">+</button>
+        <span class="muted">End</span><button class="chip" data-nudge="e,-0.5">−</button><button class="chip" data-nudge="e,0.5">+</button>
+      </span>
+    </div>
+  </div>
+
+  <div class="card" id="partsCard">
+    <div class="row" style="justify-content:space-between">
+      <h2 style="margin:0">Parts</h2>
+      <button class="chip" id="transcriptBtn">Add transcript</button>
+    </div>
+    <p class="muted small" id="segModeNote"></p>
+    <div class="row small" id="lenRow">
+      <label for="segLen">Length of each part</label>
+      <select id="segLen"><option value="4">4 s</option><option value="6" selected>6 s</option><option value="8">8 s</option><option value="10">10 s</option><option value="15">15 s</option></select>
+    </div>
+    <ul class="seglist" id="segList"></ul>
+  </div>
+
+  <div class="card hidden" id="transcriptCard">
+    <h2>Add the transcript</h2>
+    <p class="muted small">On YouTube, open the video description, tap <b>Show transcript</b>, select all the lines with their times and paste them here. Subtitle files (.srt or .vtt) work too. Parts are then cut at the end of sentences.</p>
+    <textarea id="transcriptInput" placeholder="0:00&#10;Hi everyone, today I want to talk about…&#10;0:04&#10;how small habits change your life."></textarea>
+    <div class="row" style="margin-top:8px">
+      <button class="primary" id="applyTranscriptBtn">Use transcript</button>
+      <button id="clearTranscriptBtn">Remove transcript</button>
+      <button class="ghost" id="closeTranscriptBtn">Close</button>
+    </div>
+  </div>
+</main>
+
+<main id="viewLibrary" class="hidden">
+  <section class="card">
+    <h2>My recordings</h2>
+    <p class="muted small">Your latest recording for each part is kept on this device.</p>
+    <div id="libList"></div>
+  </section>
+</main>
+
+<main id="viewSettings" class="hidden">
+  <section class="card">
+    <h2>Settings</h2>
+    <h3>YouTube search key (optional)</h3>
+    <p class="muted small">Searching inside this page needs a free YouTube Data API key from Google Cloud. Without it, search opens YouTube and you share the video back here.</p>
+    <div class="row"><input id="apiKeyInput" type="password" placeholder="YouTube Data API v3 key" autocomplete="off"><button id="saveKeyBtn">Save</button></div>
+    <h3>Theme</h3>
+    <div class="row"><select id="themeSel"><option value="">Match my device</option><option value="light">Light</option><option value="dark">Dark</option></select></div>
+    <h3>Storage</h3>
+    <p class="muted small" id="storageInfo"></p>
+    <button id="wipeBtn">Delete all recordings</button>
+  </section>
+</main>
+
+<div id="toast" class="toast hidden"></div>
+
+<script>
+(() => {
+'use strict';
+const $ = s => document.querySelector(s);
+const $$ = s => [...document.querySelectorAll(s)];
+const fmt = t => { t = Math.max(0, t); const m = Math.floor(t / 60), s = Math.floor(t % 60); return m + ':' + String(s).padStart(2, '0'); };
+const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+let toastTimer;
+function toast(msg){ const t=$('#toast'); t.textContent=msg; t.classList.remove('hidden'); clearTimeout(toastTimer); toastTimer=setTimeout(()=>t.classList.add('hidden'),2600); }
+
+/* ---------- theme ---------- */
+const applyTheme = v => { if (v) document.documentElement.dataset.theme = v; else delete document.documentElement.dataset.theme; };
+applyTheme(localStorage.getItem('theme') || '');
+
+/* ---------- storage (IndexedDB) ---------- */
+const dbp = new Promise((res, rej) => {
+  const r = indexedDB.open('shadowing', 1);
+  r.onupgradeneeded = () => {
+    const db = r.result;
+    db.createObjectStore('videos', { keyPath: 'vid' });
+    const rs = db.createObjectStore('recordings', { keyPath: 'key' });
+    rs.createIndex('vid', 'vid');
+  };
+  r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error);
+});
+async function tx(store, mode, fn){ const db = await dbp; return new Promise((res, rej) => { const t = db.transaction(store, mode); const s = t.objectStore(store); const out = fn(s); t.oncomplete = () => res(out && out.result !== undefined ? out.result : out); t.onerror = () => rej(t.error); }); }
+const dbGet = (st, k) => tx(st, 'readonly', s => s.get(k));
+const dbPut = (st, v) => tx(st, 'readwrite', s => s.put(v));
+const dbDel = (st, k) => tx(st, 'readwrite', s => s.delete(k));
+const dbAll = st => tx(st, 'readonly', s => s.getAll());
+const dbByVid = vid => tx('recordings', 'readonly', s => s.index('vid').getAll(vid));
+
+/* ---------- YouTube id parsing ---------- */
+function parseVid(str){
+  if (!str) return null;
+  str = String(str).trim();
+  if (/^[\w-]{11}$/.test(str)) return str;
+  const m = str.match(/(?:youtu\.be\/|youtube\.com\/(?:watch\?(?:.*&)?v=|shorts\/|embed\/|live\/|v\/))([\w-]{11})/i);
+  return m ? m[1] : null;
+}
+function parseStart(str){ const m = String(str||'').match(/[?&#]t=(\d+)/); return m ? +m[1] : 0; }
+
+/* ---------- segmentation ---------- */
+function parseTimestamp(s){
+  const p = s.replace(',', '.').split(':').map(Number);
+  if (p.some(isNaN)) return null;
+  return p.reduce((a, b) => a * 60 + b, 0);
+}
+function parseTranscript(raw){
+  const lines = raw.replace(/\r/g, '').split('\n').map(l => l.trim()).filter(Boolean);
+  const cues = []; let pending = null;
+  const tsOnly = /^(\d{1,2}:)?\d{1,2}:\d{2}([.,]\d+)?$/;
+  const tsLead = /^((?:\d{1,2}:)?\d{1,2}:\d{2}(?:[.,]\d+)?)\s+(.+)$/;
+  const arrow = /^((?:\d{1,2}:)?\d{1,2}:\d{2}(?:[.,]\d+)?)\s*-->/;
+  for (const l of lines){
+    if (/^WEBVTT/.test(l) || /^\d+$/.test(l) || /^(NOTE|Kind:|Language:)/.test(l)) continue;
+    let m;
+    if ((m = l.match(arrow))) { pending = parseTimestamp(m[1]); continue; }
+    if (tsOnly.test(l)) { pending = parseTimestamp(l); continue; }
+    if ((m = l.match(tsLead))) { cues.push({ t: parseTimestamp(m[1]), text: clean(m[2]) }); pending = null; continue; }
+    if (pending != null) { cues.push({ t: pending, text: clean(l) }); pending = null; }
+    else if (cues.length) cues[cues.length - 1].text += ' ' + clean(l);
+  }
+  // de-duplicate rolling captions
+  return cues.filter(c => c.text).sort((a, b) => a.t - b.t);
+}
+function clean(s){ return s.replace(/<[^>]+>/g, '').replace(/\[(music|applause|laughter)\]/gi, '').replace(/\s+/g, ' ').trim(); }
+function groupCues(cues, duration){
+  const segs = []; let cur = null;
+  const words = s => s.split(/\s+/).filter(Boolean).length;
+  for (let i = 0; i < cues.length; i++){
+    const c = cues[i], next = cues[i + 1];
+    if (!cur) cur = { start: c.t, text: '' };
+    cur.text = (cur.text + ' ' + c.text).trim();
+    const end = next ? next.t : (duration || c.t + 5);
+    const w = words(cur.text), d = end - cur.start;
+    const sentenceEnd = /[.?!…]["')\]]?$/.test(cur.text);
+    if (!next || (sentenceEnd && (w >= 6 || d >= 3)) || w >= 28 || d >= 14){
+      cur.end = end; segs.push(cur); cur = null;
+    }
+  }
+  return segs;
+}
+function fixedSegments(duration, len){
+  const segs = []; if (!duration) return segs;
+  for (let s = 0; s < duration - 0.5; s += len) segs.push({ start: s, end: Math.min(duration, s + len), text: '' });
+  return segs;
+}
+
+/* ---------- state ---------- */
+let player = null, playerReady = false, ytLoading = null, fallback = false, fbTimer = null, curVid = null;
+let video = null;            // {vid,title,transcript,segLen,idx,segments,updatedAt,adjust}
+let segments = [], idx = 0;
+let stopAt = null, watchTimer = null, afterStop = null;
+let mediaRec = null, recChunks = [], recStream = null;
+let mine = null;             // {blob,url}
+let mineAudio = new Audio();
+
+/* ---------- YouTube player ---------- */
+function loadYT(){
+  if (ytLoading) return ytLoading;
+  ytLoading = new Promise((res, rej) => {
+    if (window.YT && window.YT.Player) return res();
+    window.onYouTubeIframeAPIReady = res;
+    const s = document.createElement('script'); s.src = 'https://www.youtube.com/iframe_api';
+    s.onerror = () => rej(new Error('blocked'));
+    document.head.appendChild(s);
+    setTimeout(() => rej(new Error('timeout')), 7000);
+  });
+  return ytLoading;
+}
+async function ensurePlayer(vid){
+  curVid = vid;
+  if (!fallback) {
+    try {
+      await loadYT();
+      if (player){ player.cueVideoById(vid); return waitDuration(); }
+      await new Promise((res, rej) => {
+        const t = setTimeout(() => rej(new Error('timeout')), 8000);
+        player = new YT.Player('yt', { videoId: vid, playerVars: { playsinline: 1, rel: 0, modestbranding: 1, cc_load_policy: 1 },
+          events: { onReady: () => { clearTimeout(t); playerReady = true; res(); }, onStateChange: onState } });
+      });
+      return waitDuration();
+    } catch (e) { fallback = true; }
+  }
+  // Simple mode: plain YouTube embed, each part plays with start/end in the link
+  playerReady = true;
+  $('#simpleNote').classList.remove('hidden');
+  $('#slowChk').disabled = true;
+  setFrame(vid, 0, 0, false);
+  return 0;
+}
+function setFrame(vid, start, end, autoplay){
+  const box = document.querySelector('.player');
+  let f = box.querySelector('iframe');
+  if (!f) { box.innerHTML = ''; f = document.createElement('iframe'); f.allow = 'autoplay; encrypted-media; picture-in-picture'; f.allowFullscreen = true; f.style.border = '0'; box.appendChild(f); }
+  const p = new URLSearchParams({ playsinline: 1, rel: 0, start: Math.floor(start) });
+  if (end) p.set('end', Math.ceil(end));
+  if (autoplay) p.set('autoplay', 1);
+  f.src = 'https://www.youtube-nocookie.com/embed/' + vid + '?' + p;
+}
+function waitDuration(){
+  return new Promise(res => { let n = 0; const t = setInterval(() => { const d = player.getDuration && player.getDuration(); if (d > 0 || ++n > 60) { clearInterval(t); res(d || 0); } }, 100); });
+}
+function onState(e){
+  if (e.data === YT.PlayerState.PLAYING) $('#playSegBtn').textContent = '❚❚ Stop';
+}
+
+function loopGapMs(){ const v = $('#gapSel').value, seg = segments[idx]; return v === 'part' ? (seg ? (seg.end - seg.start) * 1000 / ($('#slowChk').checked ? 0.75 : 1) : 3000) : (+v * 1000); }
+function loopOn(){ return $('#loopChk').checked && !(mediaRec && mediaRec.state === 'recording'); }
+let loopTimer = null, playingSeg = false, seekGuard = 0;
+function playRange(start, end, then){
+  if (!playerReady) return;
+  stopMine(); clearTimeout(loopTimer);
+  afterStop = then || null; playingSeg = true;
+  $('#playSegBtn').textContent = '❚❚ Stop';
+  if (fallback) {
+    clearTimeout(fbTimer); clearInterval(watchTimer);
+    setFrame(curVid, start, end, true);
+    const t0 = Date.now(), dur = (Math.ceil(end) - Math.floor(start)) * 1000 + 1200;
+    watchTimer = setInterval(() => { $('#segProgress').style.width = Math.min(100, (Date.now() - t0) / dur * 100) + '%'; }, 100);
+    fbTimer = setTimeout(() => { clearInterval(watchTimer); segEnded(); }, dur);
+    return;
+  }
+  player.setPlaybackRate($('#slowChk').checked ? 0.75 : 1);
+  seekGuard = Date.now() + 1000;
+  player.seekTo(start, true); player.playVideo();
+}
+function segEnded(){
+  const f = afterStop; afterStop = null;
+  if (f) { playingSeg = false; $('#playSegBtn').textContent = '▶ Play this part'; setTimeout(f, 250); return; }
+  if (loopOn() && playingSeg) {
+    const keep = idx;
+    loopTimer = setTimeout(() => { if (idx === keep && playingSeg && loopOn()) { const s = segments[idx]; playRange(s.start, s.end); } }, loopGapMs());
+  } else { playingSeg = false; $('#playSegBtn').textContent = '▶ Play this part'; }
+}
+// Always watch the player: stop (or repeat) at the end of the current part, even when the video was started with YouTube's own play button
+setInterval(() => {
+  if (fallback || !playerReady || !player || !segments.length || $('#viewPractice').classList.contains('hidden')) return;
+  if (player.getPlayerState() !== YT.PlayerState.PLAYING) return;
+  const t = player.getCurrentTime(); let seg = segments[idx];
+  if (Date.now() < seekGuard && (t < seg.start - 0.3 || t > seg.end + 0.3)) return;
+  if (t < seg.start - 1.5 || t > seg.end + 1.5) { // the video was moved elsewhere: follow it to that part
+    const j = segments.findIndex(x => t >= x.start && t < x.end);
+    if (j >= 0 && j !== idx) { showSeg(j); playingSeg = true; }
+    return;
+  }
+  $('#segProgress').style.width = Math.min(100, Math.max(0, (t - seg.start) / (seg.end - seg.start) * 100)) + '%';
+  if (t >= seg.end - 0.05) { player.pauseVideo(); playingSeg = true; segEnded(); }
+}, 50);
+function stopVideo(){ clearTimeout(loopTimer); playingSeg = false; afterStop = null; $('#playSegBtn').textContent = '▶ Play this part'; if (fallback) { clearTimeout(fbTimer); clearInterval(watchTimer); return; } if (playerReady && player.getPlayerState() === YT.PlayerState.PLAYING) player.pauseVideo(); }
+
+/* ---------- views ---------- */
+function show(view){
+  for (const v of ['Home', 'Practice', 'Library', 'Settings']) $('#view' + v).classList.toggle('hidden', v !== view);
+  $$('[data-go]').forEach(b => b.classList.toggle('on', b.dataset.go.toLowerCase() === view.toLowerCase()));
+  if (view !== 'Practice') { stopVideo(); stopMine(); }
+  if (view === 'Home') renderRecent();
+  if (view === 'Library') renderLibrary();
+  if (view === 'Settings') renderSettings();
+  window.scrollTo(0, 0);
+}
+$$('[data-go]').forEach(b => b.onclick = () => { const v = b.dataset.go; location.hash = v === 'home' ? '' : v; route(); });
+$('#homeLink').onclick = e => { e.preventDefault(); location.hash = ''; route(); };
+window.addEventListener('hashchange', route);
+function route(){
+  const h = location.hash.slice(1);
+  if (h.startsWith('v=')) { const vid = parseVid(h.slice(2)); if (vid) return openVideo(vid); }
+  if (h === 'library') return show('Library');
+  if (h === 'settings') return show('Settings');
+  show('Home');
+}
+
+/* ---------- open video ---------- */
+async function openVideo(vid, startAt){
+  if (location.hash !== '#v=' + vid) history.replaceState(null, '', '#v=' + vid);
+  show('Practice');
+  const saved = await dbGet('videos', vid);
+  video = saved || { vid, title: '', transcript: '', segLen: 6, idx: 0, adjust: {} };
+  video.adjust = video.adjust || {};
+  $('#segText').textContent = 'Loading video…'; $('#segText').classList.add('empty');
+  const duration = await ensurePlayer(vid);
+  const data = (!fallback && player.getVideoData) ? player.getVideoData() : {};
+  if (data && data.title) video.title = data.title;
+  video.duration = duration;
+  buildSegments();
+  if (startAt) { const i = segments.findIndex(s => s.end > startAt); if (i >= 0) video.idx = i; }
+  await selectSeg(Math.min(video.idx || 0, segments.length - 1), false);
+  saveVideo();
+}
+function buildSegments(){
+  let segs = [];
+  if (video.transcript){ segs = groupCues(parseTranscript(video.transcript), video.duration); }
+  if (!segs.length) segs = fixedSegments(video.duration || (fallback ? 1800 : 0), video.segLen || 6);
+  segs.forEach((s, i) => { const a = video.adjust[i]; if (a) { s.start = Math.max(0, s.start + (a.s || 0)); s.end = Math.max(s.start + 0.5, s.end + (a.e || 0)); } });
+  segments = segs;
+  $('#lenRow').classList.toggle('hidden', !!(video.transcript && segs.length));
+  $('#segLen').value = String(video.segLen || 6);
+  $('#segModeNote').textContent = video.transcript && segs.length
+    ? segs.length + ' parts, cut at the end of sentences.'
+    : 'Parts are cut by time. Add the transcript to see the words and cut at sentence ends.';
+  renderSegList();
+}
+function saveVideo(){ if (!video) return; video.updatedAt = Date.now(); const { duration, ...rest } = video; dbPut('videos', { ...rest, duration: video.duration }); }
+
+async function selectSeg(i, autoplay){
+  if (!segments.length) { $('#segText').textContent = 'This video could not be loaded. It may not allow playing on other sites.'; return; }
+  if (mediaRec && mediaRec.state === 'recording') await stopRecording();
+  stopVideo(); stopMine();
+  await showSeg(i);
+  const s = segments[idx];
+  if (autoplay) playRange(s.start, s.end);
+}
+function showSeg(i){
+  idx = Math.max(0, Math.min(segments.length - 1, i));
+  video.idx = idx; saveVideo();
+  const s = segments[idx];
+  $('#segLabel').textContent = 'Part ' + (idx + 1) + ' of ' + segments.length;
+  $('#segTime').textContent = fmt(s.start) + ' – ' + fmt(s.end);
+  const t = $('#segText');
+  if (s.text) { t.textContent = s.text; t.classList.remove('empty'); }
+  else { t.textContent = 'Listen, then repeat what you hear. Add the transcript below to see the words.'; t.classList.add('empty'); }
+  $('#segProgress').style.width = '0';
+  $('#prevBtn').disabled = idx === 0; $('#nextBtn').disabled = idx === segments.length - 1;
+  $$('#segList li').forEach((li, j) => li.classList.toggle('cur', j === idx));
+  const cur = $('#segList li.cur'); if (cur) cur.scrollIntoView({ block: 'nearest' });
+  return loadMine();
+}
+async function renderSegList(){
+  const recs = new Set((await dbByVid(video.vid)).map(r => r.idx));
+  $('#segList').innerHTML = segments.map((s, i) =>
+    `<li data-i="${i}" class="${i === idx ? 'cur' : ''}"><span class="dot ${recs.has(i) ? 'on' : ''}" title="Recorded"></span><span class="t">${fmt(s.start)}</span><span>${s.text ? esc(s.text) : '<span class="muted">Part ' + (i + 1) + '</span>'}</span></li>`).join('');
+}
+$('#segList').onclick = e => { const li = e.target.closest('li'); if (li) selectSeg(+li.dataset.i, true); };
+
+/* ---------- controls ---------- */
+$('#playSegBtn').onclick = () => {
+  if (!playerReady || !segments.length) return;
+  if (playingSeg || (!fallback && player.getPlayerState() === YT.PlayerState.PLAYING)) { stopVideo(); return; }
+  const s = segments[idx]; playRange(s.start, s.end);
+};
+$('#prevBtn').onclick = () => selectSeg(idx - 1, true);
+$('#nextBtn').onclick = () => selectSeg(idx + 1, true);
+$('#segLen').onchange = () => { video.segLen = +$('#segLen').value; video.adjust = {}; buildSegments(); selectSeg(Math.min(idx, segments.length - 1), false); saveVideo(); };
+$$('[data-nudge]').forEach(b => b.onclick = () => {
+  const [k, d] = b.dataset.nudge.split(','); const a = video.adjust[idx] || (video.adjust[idx] = {});
+  a[k] = Math.round(((a[k] || 0) + +d) * 10) / 10; saveVideo();
+  const keep = idx; buildSegments(); selectSeg(keep, true);
+});
+document.addEventListener('keydown', e => {
+  if ($('#viewPractice').classList.contains('hidden') || /INPUT|TEXTAREA|SELECT/.test(e.target.tagName)) return;
+  if (e.key === ' ') { e.preventDefault(); $('#playSegBtn').click(); }
+  else if (e.key === 'r') $('#recBtn').click();
+  else if (e.key === 'm') $('#playMineBtn').click();
+  else if (e.key === 'ArrowRight') $('#nextBtn').click();
+  else if (e.key === 'ArrowLeft') $('#prevBtn').click();
+});
+
+$('#loopChk').checked = localStorage.getItem('loop') !== '0';
+$('#gapSel').value = localStorage.getItem('gap') || '1';
+$('#loopChk').onchange = () => { localStorage.setItem('loop', $('#loopChk').checked ? '1' : '0'); if (!$('#loopChk').checked) clearTimeout(loopTimer); };
+$('#gapSel').onchange = () => localStorage.setItem('gap', $('#gapSel').value);
+
+/* ---------- transcript ---------- */
+$('#transcriptBtn').onclick = () => { $('#transcriptInput').value = video.transcript || ''; $('#transcriptCard').classList.remove('hidden'); $('#transcriptCard').scrollIntoView({ behavior: 'smooth' }); };
+$('#closeTranscriptBtn').onclick = () => $('#transcriptCard').classList.add('hidden');
+$('#applyTranscriptBtn').onclick = () => {
+  const raw = $('#transcriptInput').value;
+  const cues = parseTranscript(raw);
+  if (!cues.length) { toast('No times found. Copy the lines with their times, like 0:04.'); return; }
+  video.transcript = raw; video.adjust = {}; buildSegments(); selectSeg(0, false); saveVideo();
+  $('#transcriptCard').classList.add('hidden'); toast(segments.length + ' parts ready');
+};
+$('#clearTranscriptBtn').onclick = () => { video.transcript = ''; video.adjust = {}; buildSegments(); selectSeg(0, false); saveVideo(); $('#transcriptCard').classList.add('hidden'); };
+
+/* ---------- recording ---------- */
+function pickMime(){
+  for (const m of ['audio/webm;codecs=opus', 'audio/webm', 'audio/mp4', 'audio/aac', 'audio/ogg'])
+    if (window.MediaRecorder && MediaRecorder.isTypeSupported && MediaRecorder.isTypeSupported(m)) return m;
+  return '';
+}
+$('#recBtn').onclick = async () => {
+  if (mediaRec && mediaRec.state === 'recording') { await stopRecording(); return; }
+  if (!navigator.mediaDevices || !window.MediaRecorder) { toast('This browser cannot record audio.'); return; }
+  stopVideo(); stopMine();
+  try { recStream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } }); }
+  catch (e) { toast('Microphone is blocked. Allow it in your browser settings.'); return; }
+  const mime = pickMime();
+  mediaRec = new MediaRecorder(recStream, mime ? { mimeType: mime } : undefined);
+  recChunks = [];
+  mediaRec.ondataavailable = e => e.data.size && recChunks.push(e.data);
+  mediaRec.start();
+  $('#recBtn').textContent = '■ Stop'; $('#recBtn').classList.add('live');
+  const seg = segments[idx]; const max = Math.max(20, (seg.end - seg.start) * 4) * 1000;
+  mediaRec._timer = setTimeout(() => stopRecording(), max);
+};
+function stopRecording(){
+  return new Promise(res => {
+    if (!mediaRec || mediaRec.state !== 'recording') return res();
+    clearTimeout(mediaRec._timer);
+    mediaRec.onstop = async () => {
+      recStream.getTracks().forEach(t => t.stop());
+      const blob = new Blob(recChunks, { type: mediaRec.mimeType || 'audio/webm' });
+      const s = segments[idx];
+      await dbPut('recordings', { key: video.vid + '|' + idx, vid: video.vid, idx, start: s.start, end: s.end, text: s.text, title: video.title, blob, createdAt: Date.now() });
+      $('#recBtn').textContent = '● Record again'; $('#recBtn').classList.remove('live');
+      mediaRec = null; await loadMine(); renderSegList(); playMine(); res();
+    };
+    mediaRec.stop();
+  });
+}
+async function loadMine(){
+  if (mine && mine.url) URL.revokeObjectURL(mine.url);
+  const r = await dbGet('recordings', video.vid + '|' + idx);
+  mine = r ? { blob: r.blob, url: URL.createObjectURL(r.blob) } : null;
+  $('#playMineBtn').disabled = !mine; $('#compareBtn').disabled = !mine;
+  if (!(mediaRec && mediaRec.state === 'recording')) $('#recBtn').textContent = mine ? '● Record again' : '● Record';
+}
+function playMine(){ if (!mine) return; stopVideo(); mineAudio.src = mine.url; mineAudio.currentTime = 0; mineAudio.play(); $('#playMineBtn').textContent = '■ Stop'; }
+function stopMine(){ if (!mineAudio.paused) mineAudio.pause(); $('#playMineBtn').textContent = '▶ My voice'; }
+mineAudio.onended = () => { $('#playMineBtn').textContent = '▶ My voice'; };
+$('#playMineBtn').onclick = () => { if (!mineAudio.paused) stopMine(); else playMine(); };
+$('#compareBtn').onclick = () => { const s = segments[idx]; playRange(s.start, s.end, playMine); };
+
+/* ---------- home: recent + search ---------- */
+const thumb = vid => 'https://i.ytimg.com/vi/' + vid + '/mqdefault.jpg';
+function vidCard(vid, title, sub){ return `<button class="vid" data-vid="${esc(vid)}"><img src="${thumb(vid)}" alt="" loading="lazy"><span>${esc(title || 'YouTube video')}${sub ? '<br><small class="muted">' + esc(sub) + '</small>' : ''}</span></button>`; }
+async function renderRecent(){
+  const vids = (await dbAll('videos')).sort((a, b) => b.updatedAt - a.updatedAt).slice(0, 12);
+  if (!vids.length) return;
+  $('#recentList').innerHTML = vids.map(v => vidCard(v.vid, v.title, 'Part ' + ((v.idx || 0) + 1))).join('');
+}
+document.addEventListener('click', e => { const b = e.target.closest('.vid'); if (b) { location.hash = 'v=' + b.dataset.vid; } });
+$('#openBtn').onclick = () => { const v = $('#urlInput').value; const vid = parseVid(v); if (!vid) { toast('That does not look like a YouTube link.'); return; } $('#urlInput').value = ''; openVideo(vid, parseStart(v)); };
+$('#urlInput').onkeydown = e => { if (e.key === 'Enter') $('#openBtn').click(); };
+
+const SUGGEST = ['TED talk', 'job interview English', 'tech talk system design', 'BBC Learning English', 'podcast English conversation', 'movie scene dialogue'];
+$('#suggestChips').innerHTML = SUGGEST.map(s => `<button class="chip" data-q="${esc(s)}">${esc(s)}</button>`).join('');
+$('#suggestChips').onclick = e => { const b = e.target.closest('[data-q]'); if (b) { $('#searchInput').value = b.dataset.q; search(); } };
+$('#searchBtn').onclick = search;
+$('#searchInput').onkeydown = e => { if (e.key === 'Enter') search(); };
+async function search(){
+  const q = $('#searchInput').value.trim(); if (!q) return;
+  if (/youtu/i.test(q) && parseVid(q)) { openVideo(parseVid(q), parseStart(q)); return; }
+  const key = localStorage.getItem('ytKey');
+  if (!key) {
+    $('#searchHint').textContent = 'Opening YouTube. Pick a video, tap Share, then choose Shadowing (or copy the link back here).';
+    window.open('https://www.youtube.com/results?search_query=' + encodeURIComponent(q), '_blank');
+    return;
+  }
+  $('#searchHint').textContent = 'Searching…';
+  try {
+    const u = 'https://www.googleapis.com/youtube/v3/search?part=snippet&type=video&videoEmbeddable=true&maxResults=18&q=' + encodeURIComponent(q) + '&key=' + encodeURIComponent(key);
+    const r = await fetch(u); const j = await r.json();
+    if (j.error) throw new Error(j.error.message);
+    const tmp = document.createElement('textarea');
+    const dec = s => { tmp.innerHTML = s; return tmp.value; };
+    $('#searchResults').innerHTML = j.items.map(it => vidCard(it.id.videoId, dec(it.snippet.title), dec(it.snippet.channelTitle))).join('');
+    $('#searchHint').textContent = '';
+  } catch (e) { $('#searchHint').textContent = 'Search failed: ' + e.message; }
+}
+
+/* ---------- library ---------- */
+async function renderLibrary(){
+  const recs = await dbAll('recordings');
+  if (!recs.length) { $('#libList').innerHTML = '<p class="muted small">No recordings yet.</p>'; return; }
+  const by = {}; recs.forEach(r => (by[r.vid] = by[r.vid] || []).push(r));
+  const vids = Object.keys(by).sort((a, b) => Math.max(...by[b].map(r => r.createdAt)) - Math.max(...by[a].map(r => r.createdAt)));
+  $('#libList').innerHTML = vids.map(vid => {
+    const list = by[vid].sort((a, b) => a.idx - b.idx);
+    return `<h3>${esc(list[0].title || 'YouTube video')}</h3><div class="row small"><button class="chip" data-open="${esc(vid)}">Open video</button><span class="muted">${list.length} recorded part${list.length > 1 ? 's' : ''}</span></div>` +
+      list.map(r => `<div class="libitem"><div class="row" style="justify-content:space-between"><span class="small"><b>Part ${r.idx + 1}</b> <span class="muted">${fmt(r.start)} · ${new Date(r.createdAt).toLocaleDateString()}</span></span><button class="chip" data-del="${esc(r.key)}">Delete</button></div>${r.text ? '<div class="small">' + esc(r.text) + '</div>' : ''}<audio controls preload="none" data-key="${esc(r.key)}"></audio></div>`).join('');
+  }).join('');
+  const urls = {}; recs.forEach(r => urls[r.key] = URL.createObjectURL(r.blob));
+  $$('#libList audio').forEach(a => a.src = urls[a.dataset.key]);
+}
+$('#libList').onclick = async e => {
+  const d = e.target.closest('[data-del]'); if (d) { await dbDel('recordings', d.dataset.del); renderLibrary(); return; }
+  const o = e.target.closest('[data-open]'); if (o) location.hash = 'v=' + o.dataset.open;
+};
+
+/* ---------- settings ---------- */
+async function renderSettings(){
+  $('#apiKeyInput').value = localStorage.getItem('ytKey') || '';
+  $('#themeSel').value = localStorage.getItem('theme') || '';
+  const n = (await dbAll('recordings')).length;
+  let info = n + ' recording' + (n === 1 ? '' : 's') + ' saved on this device.';
+  if (navigator.storage && navigator.storage.estimate) { const e = await navigator.storage.estimate(); info += ' Using about ' + (e.usage / 1048576).toFixed(1) + ' MB.'; }
+  $('#storageInfo').textContent = info;
+}
+$('#saveKeyBtn').onclick = () => { const v = $('#apiKeyInput').value.trim(); if (v) localStorage.setItem('ytKey', v); else localStorage.removeItem('ytKey'); toast('Saved'); };
+$('#themeSel').onchange = () => { const v = $('#themeSel').value; localStorage.setItem('theme', v); applyTheme(v); };
+$('#wipeBtn').onclick = async () => { if (!confirm('Delete every recording on this device?')) return; await tx('recordings', 'readwrite', s => s.clear()); renderSettings(); toast('Recordings deleted'); };
+
+/* ---------- start: share target, ?v=, #v= ---------- */
+if (navigator.storage && navigator.storage.persist) navigator.storage.persist();
+if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
+const qs = new URLSearchParams(location.search);
+const shared = [qs.get('url'), qs.get('text'), qs.get('title'), qs.get('v')].filter(Boolean).join(' ');
+if (shared) {
+  const vid = parseVid(shared.match(/https?:\/\/\S+/) ? shared.match(/https?:\/\/\S+/)[0] : shared) || parseVid(shared);
+  history.replaceState(null, '', location.pathname);
+  if (vid) openVideo(vid, parseStart(shared)); else { toast('No YouTube video found in what was shared.'); route(); }
+} else route();
+})();
+</script>
+</body>
+</html>

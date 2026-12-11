@@ -163,7 +163,7 @@ label{font-size:14px;color:var(--muted)}
   <div class="card" id="partsCard">
     <div class="row" style="justify-content:space-between">
       <h2 style="margin:0">Parts</h2>
-      <button class="chip" id="transcriptBtn">Add transcript</button>
+      <span class="row" style="gap:6px"><button class="chip" id="subsBtn">Reload subtitles</button><button class="chip" id="transcriptBtn">Paste transcript</button></span>
     </div>
     <p class="muted small" id="segModeNote"></p>
     <div class="row small" id="lenRow">
@@ -277,7 +277,7 @@ function parseTranscript(raw){
   return cues.filter(c => c.text).sort((a, b) => a.t - b.t);
 }
 function clean(s){ return s.replace(/<[^>]+>/g, '').replace(/\[(music|applause|laughter)\]/gi, '').replace(/\s+/g, ' ').trim(); }
-function groupCues(cues, duration){
+function groupCues(cues, duration, auto){
   const segs = []; let cur = null;
   const words = s => s.split(/\s+/).filter(Boolean).length;
   for (let i = 0; i < cues.length; i++){
@@ -287,7 +287,11 @@ function groupCues(cues, duration){
     const end = next ? next.t : (duration || c.t + 5);
     const w = words(cur.text), d = end - cur.start;
     const sentenceEnd = /[.?!…]["')\]]?$/.test(cur.text);
-    if (!next || (sentenceEnd && (w >= 6 || d >= 3)) || w >= 28 || d >= 14){
+    // auto-generated subtitles have no punctuation: cut at short pauses instead
+    const gap = next && c.d ? next.t - (c.t + c.d) : 0;
+    const cut = auto ? ((w >= 7 && (gap >= 0.4 || d >= 5)) || w >= 16 || d >= 8)
+                     : ((sentenceEnd && (w >= 6 || d >= 3)) || w >= 28 || d >= 14);
+    if (!next || cut){
       cur.end = end; segs.push(cur); cur = null;
     }
   }
@@ -439,18 +443,43 @@ async function openVideo(vid, startAt){
   if (startAt) { const i = segments.findIndex(s => s.end > startAt); if (i >= 0) video.idx = i; }
   await selectSeg(Math.min(video.idx || 0, segments.length - 1), false);
   saveVideo();
+  if (!video.transcript && !(video.cues && video.cues.length) && !(video.captionsFailedAt > Date.now() - 864e5)) loadCaptions();
+}
+/* ---------- subtitles from YouTube (Supabase function) ---------- */
+const CAPTIONS_URL = 'https://flqllfwwcokitudjotzm.supabase.co/functions/v1/youtube-captions';
+const SUPABASE_ANON = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImZscWxsZnd3Y29raXR1ZGpvdHptIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTU4NDk2MjcsImV4cCI6MjExMTQyNTYyN30.JfyfAfMzSQygOT0MJ5tMeG4pzWZkOGnGEKlPhpe0L_4';
+async function loadCaptions(){
+  const v = video; v.captionsLoading = true; buildSegments();
+  try {
+    const r = await fetch(CAPTIONS_URL + '?lang=en&v=' + encodeURIComponent(v.vid), { headers: { Authorization: 'Bearer ' + SUPABASE_ANON, apikey: SUPABASE_ANON } });
+    const j = await r.json();
+    if (!r.ok || !j.cues || !j.cues.length) throw new Error(j.error || 'no subtitles');
+    v.cues = j.cues; v.cueKind = j.kind; v.cueLang = j.lang; delete v.captionsFailedAt;
+  } catch (e) { v.captionsFailedAt = Date.now(); }
+  v.captionsLoading = false;
+  if (video !== v) return;
+  const keepTime = segments[idx] ? segments[idx].start : 0;
+  video.adjust = video.cues ? {} : video.adjust;
+  buildSegments();
+  const j = Math.max(0, segments.findIndex(s => s.end > keepTime));
+  await selectSeg(j, false); saveVideo();
+  if (video.cues) toast(segments.length + ' parts with subtitles');
 }
 function buildSegments(){
   let segs = [];
   if (video.transcript){ segs = groupCues(parseTranscript(video.transcript), video.duration); }
+  else if (video.cues && video.cues.length){ segs = groupCues(video.cues, video.duration, video.cueKind === 'auto'); }
   if (!segs.length) segs = fixedSegments(video.duration || (fallback ? 1800 : 0), video.segLen || 6);
   segs.forEach((s, i) => { const a = video.adjust[i]; if (a) { s.start = Math.max(0, s.start + (a.s || 0)); s.end = Math.max(s.start + 0.5, s.end + (a.e || 0)); } });
   segments = segs;
-  $('#lenRow').classList.toggle('hidden', !!(video.transcript && segs.length));
+  const hasText = segs.length && segs[0].text !== '';
+  $('#lenRow').classList.toggle('hidden', !!hasText);
   $('#segLen').value = String(video.segLen || 6);
-  $('#segModeNote').textContent = video.transcript && segs.length
-    ? segs.length + ' parts, cut at the end of sentences.'
-    : 'Parts are cut by time. Add the transcript to see the words and cut at sentence ends.';
+  $('#segModeNote').textContent = !hasText
+    ? (video.captionsLoading ? 'Loading subtitles from YouTube…' : 'Parts are cut by time. This video has no subtitles I could load, so you can paste the transcript.')
+    : video.transcript ? segs.length + ' parts from your transcript, cut at the end of sentences.'
+    : video.cueKind === 'auto' ? segs.length + ' parts from YouTube\'s auto-generated subtitles, cut at pauses.'
+    : segs.length + ' parts from YouTube subtitles, cut at the end of sentences.';
   renderSegList();
 }
 function saveVideo(){ if (!video) return; video.updatedAt = Date.now(); const { duration, ...rest } = video; dbPut('videos', { ...rest, duration: video.duration }); }
@@ -523,6 +552,7 @@ $('#applyTranscriptBtn').onclick = () => {
   video.transcript = raw; video.adjust = {}; buildSegments(); selectSeg(0, false); saveVideo();
   $('#transcriptCard').classList.add('hidden'); toast(segments.length + ' parts ready');
 };
+$('#subsBtn').onclick = () => { video.transcript = ''; video.cues = null; delete video.captionsFailedAt; loadCaptions(); };
 $('#clearTranscriptBtn').onclick = () => { video.transcript = ''; video.adjust = {}; buildSegments(); selectSeg(0, false); saveVideo(); $('#transcriptCard').classList.add('hidden'); };
 
 /* ---------- recording ---------- */
